@@ -157,6 +157,12 @@ a{color:var(--accent)}.lk{color:#a5effa}
 #bk .pp.tt b{writing-mode:vertical-rl;font:700 var(--fs)/1.35 var(--min);max-height:80%;overflow:hidden}#bk .pp.tt small{writing-mode:vertical-rl;font:12px/1.4 var(--min);max-height:70%;color:#5c574b}
 #bk .hd1{position:absolute;left:50%;top:50%;width:150px;height:330px;margin-left:-75px;pointer-events:none;filter:drop-shadow(0 6px 14px #000b)}#bk .hd1 svg{width:100%;height:100%;display:block;overflow:visible}
 #bk .wh{position:absolute;inset:0;background:radial-gradient(#fffdf4,#e7f8fa);opacity:0}
+/* 背表紙はすべて同じ高さ・同じ幅。巻数の位置もそろえる */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));grid-auto-rows:224px}
+.slot{width:100%;justify-content:center}.slot .sp1{width:100%;height:188px;padding:0 0 8px}.slot .sp1.o{padding-bottom:48px}
+.slot .sp1 em{flex:none;display:grid;place-items:center;width:100%;height:30px;margin:0 0 7px;font:700 18px/1 var(--num);border-bottom:1px solid #ffffff4d}.slot .sp1 em:empty{border-color:#0000}
+.slot .sp1.inf em{width:100%;height:30px;padding:0;border-radius:0;border-bottom:0;font:700 13px/1 var(--go)}
+.slot .sp1 b{font-size:14px}.slot.has .osp{width:100%;height:188px;object-fit:cover}.slot.has .mk{position:absolute;left:1px;right:1px;bottom:12px;margin:0;z-index:1;border-radius:0}
 /* 光る棚 */
 .shelf{border:0;border-left:1px solid var(--board2);border-right:1px solid var(--board2);background:repeating-linear-gradient(#0000 0 150px,#56e1f21c 212px,var(--accent) 212px 214px,#17566499 214px 220px,#0b2630 220px 224px),linear-gradient(#081219,#0a1820);box-shadow:inset 0 1px 0 var(--board2),0 0 26px #56e1f21f}
 .sp1{border-radius:1px 1px 0 0;box-shadow:inset 1px 0 0 #ffffff59,inset 0 1px 0 #ffffff66,inset -7px 0 9px -5px #000a,0 0 10px #0008}.slot:hover .sp1,.slot:focus-visible .sp1{box-shadow:inset 0 0 0 1px var(--accent),0 0 20px var(--accent)}
@@ -227,6 +233,7 @@ body:not(.go) .shelf{animation:lit .9s ease-out both}
 <section id="view-log"><div class="pg"><div class="nums" id="nums"></div><div id="prn"></div><div class="box" id="gl"></div><div class="two"><div class="box"><div class="row"><h2>月ごとの読了</h2><span class="sp"></span><select id="yr" aria-label="年" style="width:auto"></select></div><div id="mon"></div></div><div class="box"><h2>ジャンル別の冊数</h2><div id="gen"></div></div></div><div class="box"><h2 id="sph"></h2><div id="spm"></div></div><div class="box"><h2 id="rh"></h2><div id="rl"></div></div></div></section>
 <section id="view-backup"><div class="pg">
   <div class="box" id="ibox"><h2>アプリとして入れる</h2><div id="imsg"></div><button class="b p" id="igo" hidden>この端末にアプリを入れる</button></div>
+  <div class="box"><h2>アプリの更新と演出</h2><p style="margin:0 0 8px">いまの版：<b id="ver"></b></p><button class="b" id="upd">最新の版に更新する</button><p class="hint">登録した本は消えません。</p><label class="row" style="min-height:44px"><input type="checkbox" id="fx" style="width:22px;height:22px"> 白い本を押したとき、本を開く演出を出す</label></div>
   <div class="box"><h2>別の端末にデータを移す</h2><p class="hint">データは端末ごとに保存されます。移すときは、ここでファイルを作り、もう一方の端末の「バックアップから戻す」で選んでください。戻した端末のデータは、ファイルの内容に置き換わります。</p><button class="b" id="bx">データをファイルに書き出す</button><div id="bm" role="status"></div></div>
   <div class="box"><h2>ジャンル</h2><p class="hint">ジャンルは、本の情報から自動で振り分けています。違うときは、本の画面で直すと、同じ作品のほかの巻にも合わせます。</p><button class="b" id="gre">全部の本を自動で振り分け直す</button><div id="gm" role="status"></div></div>
   <div class="box"><h2>CSV（Excel用）</h2><div class="row"><button class="b" id="cx">CSVに書き出す</button><button class="b" id="ci">CSVから取り込む</button><input type="file" id="cf" accept=".csv,text/csv" hidden></div><p class="hint">取り込みは、1行目に「書名」「著者」「ISBN」などの見出しがあるCSVに対応しています。登録済みのISBNは飛ばします。</p><div id="cm" role="status"></div></div>
@@ -1120,12 +1127,12 @@ const noOk=i=>!(nosp[i]>Date.now()-30*864e5);
 function spFail(i){const e=i.closest(".slot"),n=i.dataset.isbn;e?.classList.remove("has");i.remove();if(n&&navigator.onLine){nosp[n]=Date.now();const k=Object.keys(nosp);if(k.length>5000)delete nosp[k[0]];clearTimeout(spFail.t);spFail.t=setTimeout(()=>pref("nospine",JSON.stringify(nosp)),800)}}
 document.addEventListener("error",e=>{if(e.target.matches?.(".osp"))spFail(e.target)},true);
 document.addEventListener("load",e=>{const i=e.target;if(!i.matches?.(".osp"))return;i.naturalWidth>5&&i.naturalHeight>i.naturalWidth?i.closest(".slot").classList.add("has"):spFail(i)},true);
-function spine(b){const sv=volOf(b),h=hash(b.title+b.id),w=b.pages&&!sv?Math.max(27,Math.min(58,b.pages/9)):29+h%14,ht=188,o=b.status=="未読",q=sv,pc=!q&&b.spmode!="off"&&/^https:/.test(b.cover);
- return `<button class="slot" data-id="${esc(b.id)}" title="${esc(b.title)}${b.author?"／"+esc(b.author):""}" aria-label="${esc(b.title)}・${b.status}">${b.spmode!="off"&&(b.spine||!q&&/^97[89]\d{10}$/.test(b.isbn)&&noOk(b.isbn))?`${o?'<span class="mk">未読</span>':b.status=="読書中"?'<span class="mk r">読中</span>':""}<img class="osp" alt="" src="${b.spine?esc(b.spine):OCV+b.isbn+".webp"}"${b.spine?"":` loading="lazy" referrerpolicy="no-referrer" data-isbn="${b.isbn}"`}>`:""}<span class="sp1${pc?" pic":""}${w>42?" wide":""}${o?" o":""}" style="width:${w|0}px;height:${ht}px;background:${pc?`linear-gradient(#0000002e,#0000002e),url(&quot;${esc(b.cover.replace(/[^\w:/.?=&%+,;~@#!*$-]/g,""))}&quot;) `:""}${color(b)}"><b>${esc(q?q.n:b.title)}</b>${q?`<em>${q.v||JG[q.j-1]}</em>`:""}${o?'<span class="obi">未読</span>':b.status=="読書中"?'<span class="rib"></span>':""}</span></button>`}
+function spine(b){const sv=volOf(b),o=b.status=="未読",q=sv,pc=!q&&b.spmode!="off"&&/^https:/.test(b.cover);
+ return `<button class="slot" data-id="${esc(b.id)}" title="${esc(b.title)}${b.author?"／"+esc(b.author):""}" aria-label="${esc(b.title)}・${b.status}">${b.spmode!="off"&&(b.spine||!q&&/^97[89]\d{10}$/.test(b.isbn)&&noOk(b.isbn))?`${o?'<span class="mk">未読</span>':b.status=="読書中"?'<span class="mk r">読中</span>':""}<img class="osp" alt="" src="${b.spine?esc(b.spine):OCV+b.isbn+".webp"}"${b.spine?"":` loading="lazy" referrerpolicy="no-referrer" data-isbn="${b.isbn}"`}>`:""}<span class="sp1${pc?" pic":""}${o?" o":""}" style="background:${pc?`linear-gradient(#0000002e,#0000002e),url(&quot;${esc(b.cover.replace(/[^\w:/.?=&%+,;~@#!*$-]/g,""))}&quot;) `:""}${color(b)}"><em>${q?q.v||JG[q.j-1]:""}</em><b>${esc(q?wname(q.n):b.title)}</b>${o?'<span class="obi">未読</span>':b.status=="読書中"?'<span class="rib"></span>':""}</span></button>`}
 /* 作品の左端に立てる、本の情報を開くための白い背表紙 */
 const wname=n=>sn(n).replace(/[\s.．:：]+$/,"")||n;
 function infoSpine(k,l){const s=SM.get(k),A=s?[...s.own.values(),...s.wish.values()]:l,b=[...A].sort((x,y)=>{const p=volOf(x),q=volOf(y);return(p.v||p.j)-(q.v||q.j)})[0],n=wname(volOf(b).n);
- return `<button class="slot" data-inf="${esc(b.id)}" title="${esc(n)}の情報" aria-label="${esc(n)}・作品の情報を開く"><span class="sp1 inf" style="width:38px;height:188px"><b>${esc(n)}</b><em>情報</em></span></button>`}
+ return `<button class="slot" data-inf="${esc(b.id)}" title="${esc(n)}の情報" aria-label="${esc(n)}・作品の情報を開く"><span class="sp1 inf"><em>情報</em><b>${esc(n)}</b></span></button>`}
 /* 同じ作品の巻を1か所にまとめ、左端に情報用の背表紙を置く */
 function shelfRow(l){const so=$("so").value,W=new Map(),out=[],done=new Set();for(const b of l){const k=volOf(b)?.k;if(k)W.has(k)?W.get(k).push(b):W.set(k,[b])}
  for(const b of l){const k=volOf(b)?.k;if(!k){out.push(spine(b));continue}
@@ -1626,13 +1633,16 @@ async function give(text,name,type){const f=new File([text],name,{type});if(isI&
  const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);return true}
 $("bx").onclick=async()=>{const at=new Date().toISOString(),counts={"本":S.books.length+"冊"},u=new TextEncoder().encode(JSON.stringify({app:"zousho",v:1,createdAt:at,prefs:{},counts,data:S,files:[]}));let q="";for(let i=0;i<u.length;i+=32768)q+=String.fromCharCode(...u.subarray(i,i+32768));
  if(await give(JSON.stringify({app:"zousho-backup",v:1,enc:false,gzip:false,createdAt:at,counts,data:btoa(q)}),`わたしの本棚バックアップデータ_${today()}.json`,"application/json"))bm("bm",`${S.books.length}冊のデータをファイルにしました。`)};
+/* 更新と演出の設定 */
+const VER="6（2026年12月27日）";$("ver").textContent=VER;$("fx").checked=pref("fx")!="off";$("fx").onchange=()=>pref("fx",$("fx").checked?"on":"off");
+$("upd").onclick=async()=>{if(!navigator.onLine)return say("インターネットにつながっていません");$("upd").disabled=true;say("更新しています…");try{for(const k of await caches.keys())if(!k.startsWith("ocr"))await caches.delete(k);await(await navigator.serviceWorker?.getRegistration())?.update()}catch(e){console.warn(e)}location.replace(location.pathname+"?u="+Date.now())};
 /* アプリとして入れる */
 let ip=null;const alone=()=>matchMedia("(display-mode:standalone)").matches||navigator.standalone;
 function rInst(){const web=/^http/.test(location.protocol);$("igo").hidden=!ip||alone();
  $("imsg").innerHTML=alone()?"<p>アプリとして開いています。</p>":!web?"<p>いまはファイルを直接開いています。アプリとして入れるには、GitHub Pagesなどで公開したアドレスから開いてください。</p>":ip?"<p>下のボタンを押すと、アイコンから開けるようになります。</p>":isI?"<p>Safariの共有ボタン（□に↑）を押し、「ホーム画面に追加」を選んでください。</p>":"<p>ブラウザのメニューから「アプリをインストール」または「ホーム画面に追加」を選んでください。</p>"}
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();ip=e;rInst()});addEventListener("appinstalled",()=>{ip=null;rInst();say("アプリを入れました")});
 $("igo").onclick=async()=>{const e=ip;if(!e)return;ip=null;await e.prompt();rInst()};rInst();
-if("serviceWorker"in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(console.warn);
+if("serviceWorker"in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(g=>g.update()).catch(console.warn);
 
 /* CSV */
 const cm=(t,ng)=>$("cm").innerHTML=`<div class="msg${ng?" ng":""}">${esc(t)}</div>`;
@@ -1653,7 +1663,7 @@ $("cf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)ret
 /* 白い本を手に取って開く演出（一人称の視点）。画面を押すと飛ばせる */
 let bkOn=0;
 const HAND=`<svg viewBox="0 0 150 330" aria-hidden="true"><defs><linearGradient id="bkH" x1="0" x2="1"><stop offset="0" stop-color="#a96f4f"/><stop offset=".45" stop-color="#e3ab86"/><stop offset="1" stop-color="#c98a66"/></linearGradient><linearGradient id="bkS" x1="0" x2="1"><stop offset="0" stop-color="#0a1b26"/><stop offset=".5" stop-color="#1b3c4c"/><stop offset="1" stop-color="#081620"/></linearGradient></defs><path d="M52 176C44 150 34 118 27 88C20 60 22 36 34 30C47 24 57 40 61 62C65 84 72 104 84 116C100 108 122 116 130 138C138 162 132 200 122 232L60 232C62 212 58 194 52 176Z" fill="url(#bkH)" stroke="#8a5539" stroke-width="1.5"/><path d="M27 52C26 40 30 33 36 32C44 31 50 40 52 54C45 48 34 48 27 52Z" fill="#f6d3bd" stroke="#b67d5e" stroke-width="1"/><path d="M36 84C42 80 52 79 59 82M84 116C80 128 80 140 84 152" fill="none" stroke="#9a6243" stroke-width="1.6" stroke-linecap="round"/><path d="M50 222H132L190 1100H-10Z" fill="url(#bkS)"/><path d="M48 222H134L136 238H47Z" fill="#21505f" stroke="#56e1f2" stroke-width="1.5"/></svg>`;
-async function takeBook(btn,b,done){const n=wname(volOf(b).n),s=sOf(b),sp=btn.querySelector(".sp1");if(bkOn)return;if(calm.matches||!sp||!sp.animate)return done();bkOn=1;
+async function takeBook(btn,b,done){const n=wname(volOf(b).n),s=sOf(b),sp=btn.querySelector(".sp1");if(bkOn)return;if(pref("fx")=="off"||!sp||!sp.animate)return done();bkOn=1;
  let o=null;const an=[],ease="cubic-bezier(.45,.05,.3,1)";let fin=0;const finish=()=>{if(fin)return;fin=1;done();const D=$("dlg");if(D.open)D.animate([{opacity:0,transform:"scale(.86)"},{opacity:1,transform:"none"}],{duration:320,easing:"ease-out"});
   const end=()=>{an.forEach(a=>{try{a.cancel()}catch{}});sp.style.visibility="";o?.remove();bkOn=0};o?o.animate([{opacity:1},{opacity:0}],{duration:320,fill:"forwards"}).finished.then(end,end):end()};
  try{const q=sp.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,W=Math.round(Math.min(vw*.44,vh*.36,300)),H=Math.round(W*1.42),T=Math.round(W*.15),k=q.height/H,x=q.left+q.width/2-vw/2,y=q.top+q.height/2-vh/2,fs=Math.max(15,Math.min(W*.13,H*.72/Math.min(n.length,12)));

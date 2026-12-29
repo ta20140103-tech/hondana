@@ -210,7 +210,7 @@ body:not(.go) .shelf{animation:lit .9s ease-out both}
   <div class="row chips" id="chips"></div>
   <div class="tools"><input id="q" type="search" placeholder="書名・著者・メモなどで探す" aria-label="検索">
     <select id="fg" aria-label="ジャンルでしぼる"></select>
-    <select id="so" aria-label="並び順"><option value="title">書名順</option><option value="author">著者順</option><option value="new">登録が新しい順</option><option value="rate">評価が高い順</option><option value="pub">発売日が新しい順</option></select>
+    <select id="so" aria-label="並び順"><option value="old">発売日が早い順</option><option value="title">書名順</option><option value="author">著者順</option><option value="new">登録が新しい順</option><option value="rate">評価が高い順</option><option value="pub">発売日が新しい順</option></select>
     <select id="gr" aria-label="棚の分け方"><option value="genre">ジャンルごと</option><option value="author">著者ごと</option><option value="">分けない</option></select></div>
   <div class="row" style="margin-bottom:12px"><span id="cnt"></span><button class="b s" id="nrb">次に読む本</button><span class="sp"></span><div class="row chips" id="views"><button data-m="spine">本棚</button><button data-m="cover">表紙</button><button data-m="list">一覧</button></div></div>
   <div id="rest"></div>
@@ -1152,7 +1152,7 @@ function infoSpine(k,l){const s=SM.get(k),A=s?[...s.own.values(),...s.wish.value
 /* 同じ作品の巻を1か所にまとめ、左端に情報用の背表紙を置く */
 function shelfRow(l){const so=$("so").value,W=new Map(),out=[],done=new Set();for(const b of l){const k=volOf(b)?.k;if(k)W.has(k)?W.get(k).push(b):W.set(k,[b])}
  for(const b of l){const k=volOf(b)?.k;if(!k){out.push(spine(b));continue}
-  if(so=="rate"||so=="pub"){if(!done.has(k)){done.add(k);out.push(infoSpine(k,W.get(k)))}out.push(spine(b));continue}
+  if(so=="rate"){if(!done.has(k)){done.add(k);out.push(infoSpine(k,W.get(k)))}out.push(spine(b));continue}
   if(done.has(k))continue;done.add(k);const vn=x=>{const q=volOf(x);return q.v||q.j};out.push(infoSpine(k,W.get(k)),...W.get(k).sort((x,y)=>vn(x)-vn(y)).map(spine))}
  return out.join("")}
 const jc=new Intl.Collator("ja",{numeric:true});
@@ -1165,10 +1165,14 @@ function auths(b){const l=String(b.author||"").split(/[、，;；／/\n]+|,\s*|(
 function authorMap(){const M=new Map();for(const b of S.books)if(!b.kind)auths(b).forEach((n,i)=>{const k=akey(n);if(!k)return;let a=M.get(k);if(!a)M.set(k,a={k,n,kana:"",books:[]});a.books.push(b);if(!i&&b.authorKana)a.kana||=b.authorKana});return M}
 const uniq=k=>[...new Set(S.books.map(b=>b[k]).filter(Boolean))].sort(jc.compare);
 let chip="すべて";
+/* 発売日・公開日の順。巻のある作品はひとまとまりにし、いちばん早い巻の日付で並べる。日付のない本は最後 */
+function byDate(l,dir){const D=b=>ymd(b.pubdate),sd=new Map(),K=new Map();for(const b of S.books){const k=volOf(b)?.k,d=D(b);if(k&&d&&(!sd.has(k)||d<sd.get(k)))sd.set(k,d)}
+ for(const b of l){const q=volOf(b);K.set(b,{d:q?sd.get(q.k)||"":D(b),k:q?q.k:"",v:q?q.v||q.j:0,n:b.kana||b.title})}
+ return l.sort((a,b)=>{const x=K.get(a),y=K.get(b);if(!x.d!=!y.d)return x.d?-1:1;if(x.d!=y.d)return(x.d<y.d?-1:1)*dir;if(x.k!=y.k)return jc.compare(x.k||x.n,y.k||y.n);return x.v-y.v||jc.compare(x.n,y.n)})}
 function picked(){const q=nk($("q").value).split(/\s+/).filter(Boolean),g=$("fg").value,s=$("so").value;
  const l=(chip=="すべて"?own():S.books.filter(b=>b.status==chip)).filter(b=>(!g||b.genre==g)&&q.every(w=>nk([b.title,b.kana,b.author,b.authorKana,b.publisher,b.isbn,b.series,b.tags,b.memo,b.genre].join(" ")).includes(w)));
- const t=(a,b)=>jc.compare(a.kana||a.title,b.kana||b.title);
- return l.sort({title:t,author:(a,b)=>jc.compare(a.authorKana||a.author||"\uffff",b.authorKana||b.author||"\uffff")||t(a,b),new:(a,b)=>b.at-a.at,rate:(a,b)=>b.rating-a.rating||t(a,b),pub:(a,b)=>b.pubdate.replace(/\D/g,"").padEnd(8,"0").localeCompare(a.pubdate.replace(/\D/g,"").padEnd(8,"0"))}[s]||t)}
+ if(s=="old"||s=="pub")return byDate(l,s=="old"?1:-1);const t=(a,b)=>jc.compare(a.kana||a.title,b.kana||b.title);
+ return l.sort({title:t,author:(a,b)=>jc.compare(a.authorKana||a.author||"\uffff",b.authorKana||b.author||"\uffff")||t(a,b),new:(a,b)=>b.at-a.at,rate:(a,b)=>b.rating-a.rating||t(a,b)}[s]||t)}
 const opts=(el,all,l)=>{const v=el.value;el.innerHTML=`<option value="">${all}</option>`+l.map(x=>`<option>${esc(x)}</option>`).join("");el.value=l.includes(v)?v:""};
 const table=(l,h,f)=>`<div class="tb"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${l.map(b=>`<tr><td><button class="lk" data-id="${esc(b.id)}">${esc(b.title)}</button></td>${f(b).map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 function rShelf(){
@@ -1182,7 +1186,7 @@ function rShelf(){
  if(m=="cover")o.innerHTML=`<div class="cards">${l.map(b=>`<button class="card" data-id="${esc(b.id)}">${cv(b)}<strong>${esc(b.title)}</strong><small>${esc(b.author)||"　"}</small><small>${b.status} ${stars(b)}</small>${stag(b)}</button>`).join("")}</div>`;
  else if(m=="list")o.innerHTML=table(l,["書名","著者","巻","状態","評価","ジャンル"],b=>[esc(b.author),stag(b).replaceAll("<small","<span").replaceAll("</small>","</span> "),b.status,stars(b),esc(b.genre)]);
  else{const k=$("gr").value,G=new Map();for(const b of l){const n=k=="author"&&b.kind?b.kind:k=="author"?auths(b)[0]||"（未設定）":k?b[k]||"（未設定）":"";G.has(n)?G.get(n).push(b):G.set(n,[b])}
-  o.innerHTML=[...G].sort((a,b)=>(a[0]=="（未設定）")-(b[0]=="（未設定）")||jc.compare(a[0],b[0])).map(([n,x])=>`<div class="grp">${n?`<h3>${esc(n)}<small>${x.length}冊</small></h3>`:""}<div class="shelf">${shelfRow(x)}</div></div>`).join("")+`<p class="hint">本は1回押すと青い枠で選ばれ、もう1回押すと未読・読了を選べます。作品の左端の白い背表紙は作品の情報用で、本の冊数には入りません。白い帯は未読、しおりは読書中の本です。色だけの背表紙はジャンルごとに色が変わります。<br>背表紙の画像：<a href="https://opencover.jp/" target="_blank" rel="noopener noreferrer">opencover</a>（書誌情報から自動で作られた画像で、実物の写真ではありません。新書と文庫が中心です）。巻のある作品には使いません。</p>`}
+  o.innerHTML=[...G].sort((a,b)=>(a[0]=="（未設定）")-(b[0]=="（未設定）")||jc.compare(a[0],b[0])).map(([n,x])=>`<div class="grp">${n?`<h3>${esc(n)}<small>${x.length}冊</small></h3>`:""}<div class="shelf">${shelfRow(x)}</div></div>`).join("")+`<p class="hint">「発売日が早い順」では、発売日・公開日の早いものが左です。巻のある作品はまとめて、いちばん早い巻の日付の位置に並べます。日付のない本は右端です。本は1回押すと青い枠で選ばれ、もう1回押すと未読・読了を選べます。作品の左端の白い背表紙は作品の情報用で、本の冊数には入りません。白い帯は未読、しおりは読書中の本です。色だけの背表紙はジャンルごとに色が変わります。<br>背表紙の画像：<a href="https://opencover.jp/" target="_blank" rel="noopener noreferrer">opencover</a>（書誌情報から自動で作られた画像で、実物の写真ではありません。新書と文庫が中心です）。巻のある作品には使いません。</p>`}
 }
 const bars=l=>{const m=Math.max(1,...l.map(x=>x[1]));return l.map(([n,v])=>`<div class="bar"><span>${esc(n)}</span><i style="width:${v/m*100}%"></i><span>${v}冊</span></div>`).join("")};
 /* 気になる本を探す */
@@ -1720,7 +1724,7 @@ async function give(text,name,type){const f=new File([text],name,{type});if(isI&
 $("bx").onclick=async()=>{const at=new Date().toISOString(),counts={"本":S.books.length+"冊"},u=new TextEncoder().encode(JSON.stringify({app:"zousho",v:1,createdAt:at,prefs:{},counts,data:S,files:[]}));let q="";for(let i=0;i<u.length;i+=32768)q+=String.fromCharCode(...u.subarray(i,i+32768));
  if(await give(JSON.stringify({app:"zousho-backup",v:1,enc:false,gzip:false,createdAt:at,counts,data:btoa(q)}),`わたしの本棚バックアップデータ_${today()}.json`,"application/json"))bm("bm",`${S.books.length}冊のデータをファイルにしました。`)};
 /* 更新と演出の設定 */
-const VER="14（2026年12月29日）";$("ver").textContent=VER;$("fx").checked=pref("fx")!="off";$("fx").onchange=()=>pref("fx",$("fx").checked?"on":"off");
+const VER="15（2026年12月29日）";$("ver").textContent=VER;$("fx").checked=pref("fx")!="off";$("fx").onchange=()=>pref("fx",$("fx").checked?"on":"off");
 $("upd").onclick=async()=>{if(!navigator.onLine)return say("インターネットにつながっていません");$("upd").disabled=true;say("更新しています…");try{for(const k of await caches.keys())if(!k.startsWith("ocr"))await caches.delete(k);await(await navigator.serviceWorker?.getRegistration())?.update()}catch(e){console.warn(e)}location.replace(location.pathname+"?u="+Date.now())};
 /* アプリに戻ってきたとき、新しい版があれば知らせる（30分に1回まで） */
 let vAt=0;document.addEventListener("visibilitychange",async()=>{if(document.hidden||!navigator.onLine||!/^http/.test(location.protocol)||Date.now()-vAt<18e5||$("nv"))return;vAt=Date.now();try{const x=await(await fetch(location.pathname+"?c="+vAt,{cache:"no-store"})).text(),v=x.match(/const VER="([^"]+)"/)?.[1];if(!v||v==VER)return;const b=document.createElement("button");b.id="nv";b.className="b p";b.textContent="新しい版があります。押すと更新します";b.style.cssText="position:fixed;left:16px;right:16px;bottom:24px;z-index:8000;min-height:54px";b.onclick=()=>$("upd").click();document.body.append(b)}catch(e){console.warn(e)}});
@@ -1799,7 +1803,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("button");i
  else if(d.gap){const s=SM.get(d.gap);if(!s||!tw(t,`もう一度押すと${gap(s).length}冊を追加`))return;const[n,F]=await wantGap([s]);say(`「${s.n}」のない巻${n}冊を、買いたい本リストに入れました`);for(const x of F)await fillVols(...x)}
  else if(d.force)one(d.force,1);else if(d.cmag){$("cam").close();openAdd();const pj=pjan(d.cmag);if(pj)knd=PF;kSeg();const x=pj?kPam(pj):kMag(mag(d.cmag));rKQ();if(x)document.querySelector(`[data-k="${x.id}"]`)?.scrollIntoView({block:"center"})}else if(d.hand)open({...defs(),isbn:d.hand,kind:knd,genre:kdG(knd)},1)});
 document.addEventListener("click",e=>{const a=e.target.closest("[data-gc]");if(a){const r=events().find(x=>x.id==a.dataset.gc);setTimeout(()=>mark([r]),300)}});
-$("q").oninput=rShelf;for(const i of["fg"])$(i).onchange=rShelf;for(const i of["so","gr"]){$(i).onchange=()=>{pref(i,$(i).value||"none");rShelf()};const v=pref(i);if(v&&v!="place")$(i).value=v=="none"?"":v}
+if(pref("sov")!="1"){pref("so","old");pref("sov","1")}$("q").oninput=rShelf;for(const i of["fg"])$(i).onchange=rShelf;for(const i of["so","gr"]){$(i).onchange=()=>{pref(i,$(i).value||"none");rShelf()};const v=pref(i);if(v&&v!="place")$(i).value=v=="none"?"":v}
 $("yr").onchange=()=>rLog();$("prn").addEventListener("change",async e=>{const i=e.target.dataset.price,b=i&&S.books.find(x=>x.id==i);if(!b||!/\d/.test(e.target.value)||+e.target.value<0)return;b.price=String(Math.round(+e.target.value));await save()});$("aq").oninput=rAuthors;$("as").onchange=()=>{pref("as",$("as").value);rAuthors()};if(pref("as"))$("as").value=pref("as");$("ds").innerHTML=ST.map(s=>`<option>${s}</option>`).join("");for(const i of["ds"]){if(pref(i))$(i).value=pref(i);$(i).addEventListener("change",()=>pref(i,$(i).value))}
 
 (async()=>{
